@@ -288,15 +288,16 @@ const handlePlay = (preloadedSrc?: string, fadeTime?: number) => {
  * @param listId 列表id
  * @param id 歌曲id
  */
-export const playListById = (listId: string, id: string) => {
-  const prevListId = playInfo.playerListId
-  setPlayListId(listId)
-  // pause()
+export const playListById = (listId: string, id: string, { preserveQueue = false } = {}) => {
   const musicInfo = getList(listId).find((m) => m.id == id)
   if (!musicInfo) return
+  const prevListId = playInfo.playerListId
+  setPlayListId(listId)
   setPlayMusicInfo(listId, musicInfo)
-  if (appSetting['player.isAutoCleanPlayedList'] || prevListId != listId) clearPlayedList()
-  clearTempPlayeList()
+  if (!preserveQueue || prevListId !== listId) {
+    if (appSetting['player.isAutoCleanPlayedList'] || prevListId !== listId) clearPlayedList()
+    clearTempPlayeList()
+  }
   handlePlay()
 }
 

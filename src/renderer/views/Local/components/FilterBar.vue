@@ -11,8 +11,8 @@
           :model-value="query"
           :trim="false"
           :class="$style.searchInput"
-          :placeholder="$t('local__search_placeholder')"
-          :aria-label="$t('local__search_placeholder')"
+          :placeholder="$t(searchLabel)"
+          :aria-label="$t(searchLabel)"
           @compositionstart="composing = true"
           @compositionend="finishComposition"
           @update:model-value="updateQuery"
@@ -123,6 +123,9 @@
           ? $t('local__filtered_count', { count: resultCount, total })
           : $t('local__total_count', { count: total })
       }}</span>
+      <span v-if="wholeLibrarySearch" :class="$style.resultCount">{{
+        $t('local__whole_library_results')
+      }}</span>
       <div v-if="chips.length" :class="$style.chips">
         <button
           v-for="chip in chips"
@@ -146,8 +149,8 @@
 </template>
 
 <script>
-import { computed, ref, nextTick, onMounted, onBeforeUnmount } from '@common/utils/vueTools'
-import { FILTER_TYPES, UNKNOWN_KEY, normalizeSearch } from '../localFilter'
+import { computed, ref, nextTick, onMounted, onBeforeUnmount, watch } from '@common/utils/vueTools'
+import { UNKNOWN_KEY, normalizeSearch } from '../localFilter'
 
 export default {
   name: 'LocalFilterBar',
@@ -158,6 +161,9 @@ export default {
     total: { type: Number, required: true },
     resultCount: { type: Number, required: true },
     hasFilters: { type: Boolean, required: true },
+    types: { type: Array, required: true },
+    searchLabel: { type: String, default: 'local__search_placeholder' },
+    wholeLibrarySearch: Boolean,
   },
   emits: ['update:query', 'filter', 'clear'],
   setup(props, { emit }) {
@@ -171,13 +177,24 @@ export default {
     const optionName = (type, key) => {
       if (key === UNKNOWN_KEY) return window.i18n.t(`local__unknown_${type}`)
       if (type === 'folders') return key.split('/').pop() || key
+      if (type === 'qualities') {
+        return {
+          '128k': '128K',
+          '320k': window.i18n.t('tag__high_quality'),
+          flac: window.i18n.t('tag__lossless'),
+          hires: window.i18n.t('tag__lossless_hires'),
+          atmos: window.i18n.t('tag__lossless_atmos'),
+          atmos_plus: window.i18n.t('tag__lossless_atmos_plus'),
+          master: window.i18n.t('tag__lossless_master'),
+        }[key] ?? key.toUpperCase()
+      }
       return type === 'formats' ? key.toUpperCase() : key
     }
     const visibleOptions = computed(() => {
       if (!activeType.value) return []
       const type = activeType.value
       const words = normalizeSearch(optionQuery.value).trim().split(/\s+/).filter(Boolean)
-      return props.options[type]
+      return (props.options[type] ?? [])
         .map((option) => ({ ...option, name: optionName(type, option.key) }))
         .filter((option) =>
           words.every((word) => normalizeSearch(`${option.name} ${option.key}`).includes(word))
@@ -189,7 +206,7 @@ export default {
         )
     })
     const chips = computed(() =>
-      FILTER_TYPES.flatMap((type) =>
+      props.types.flatMap((type) =>
         props.filters[type].map((key) => ({ type, key, name: optionName(type, key) }))
       )
     )
@@ -198,6 +215,9 @@ export default {
       optionQuery.value = ''
       if (restoreFocus) trigger?.focus()
     }
+    watch(() => props.types, (types) => {
+      if (activeType.value && !types.includes(activeType.value)) closePanel()
+    })
     const togglePanel = async (type, event) => {
       if (activeType.value === type) return closePanel()
       trigger = event.currentTarget
@@ -252,7 +272,6 @@ export default {
       activeType,
       optionQuery,
       composing,
-      types: FILTER_TYPES,
       unknownKey: UNKNOWN_KEY,
       visibleOptions,
       chips,

@@ -1,5 +1,20 @@
 <template>
   <div :class="$style.list">
+    <filter-bar
+      v-model:query="query"
+      :key="listId"
+      :class="$style.filterBar"
+      :filters="filters"
+      :options="options"
+      :types="types"
+      :total="total"
+      :result-count="resultCount"
+      :has-filters="hasFilters"
+      :whole-library-search="wholeLibrarySearch"
+      :search-label="isLocal ? 'local__search_placeholder' : 'list__search_placeholder'"
+      @filter="setFilter"
+      @clear="clearFilters"
+    />
     <div class="thead">
       <table>
         <thead>
@@ -21,7 +36,7 @@
         </thead>
       </table>
     </div>
-    <div v-show="list.length" ref="dom_listContent" :class="$style.content">
+    <div v-show="resultCount && !loading" ref="dom_listContent" :class="$style.content">
       <base-virtualized-list
         ref="listRef"
         v-slot="{ item: { isArtistGroup, artist, count, music, musicIndex } }"
@@ -157,8 +172,10 @@
         </template>
       </base-virtualized-list>
     </div>
-    <div v-show="!list.length" :class="$style.noItem">
-      <p v-text="$t('no_item')" />
+    <div v-if="loading || !resultCount" :class="$style.noItem">
+      <slot name="empty" :has-filters="hasFilters" :clear-filters="clearFilters">
+        <p>{{ $t(hasFilters ? 'local__no_results' : 'no_item') }}</p>
+      </slot>
     </div>
     <common-list-add-modal
       v-model:show="isShowListAdd"
@@ -213,8 +230,10 @@
 </template>
 
 <script>
-import { computed, nextTick, ref } from '@common/utils/vueTools'
+import { computed, nextTick, ref, watch } from '@common/utils/vueTools'
 import { groupLocalMusicByArtist, UNKNOWN_KEY } from '../../Local/localFilter'
+import FilterBar from '../../Local/components/FilterBar.vue'
+import useListFilter from '../../Local/useLocalFilter'
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
 import SearchList from './components/SearchList.vue'
@@ -235,6 +254,7 @@ import { appSetting } from '@renderer/store/setting'
 export default {
   name: 'MusicList',
   components: {
+    FilterBar,
     SearchList,
     MusicSortModal,
     MusicToggleModal,
@@ -244,10 +264,7 @@ export default {
       type: String,
       required: true,
     },
-    groupArtists: {
-      type: Array,
-      default: () => [],
-    },
+    loading: Boolean,
   },
   emits: ['show-menu'],
   setup(props, { emit }) {
@@ -278,12 +295,36 @@ export default {
       excludeListIds,
     } = useListInfo({ props, onLoadedList })
 
+    const {
+      query,
+      filters,
+      types,
+      isLocal,
+      options,
+      total,
+      resultCount,
+      hasFilters,
+      filteredList,
+      wholeLibrarySearch,
+      localPlaybackList,
+      selectedArtists,
+      setFilter,
+      clearFilters,
+    } = useListFilter({ props, list })
     const collapsedArtists = ref(new Set())
+    watch(() => props.listId, () => collapsedArtists.value.clear())
     const artistGroups = computed(() =>
-      props.groupArtists.length > 1 ? groupLocalMusicByArtist(list.value, props.groupArtists) : null
+      selectedArtists.value.length > 1 && !wholeLibrarySearch.value
+        ? groupLocalMusicByArtist(filteredList.value, selectedArtists.value)
+        : null
     )
+    const sourceIndexes = computed(() => new Map(list.value.map((music, index) => [music.id, index])))
     const trackRows = computed(() =>
-      list.value.map((music, musicIndex) => ({ id: `track:${music.id}`, music, musicIndex }))
+      filteredList.value.map((music) => ({
+        id: `track:${music.id}`,
+        music,
+        musicIndex: sourceIndexes.value.get(music.id),
+      }))
     )
     const displayRows = computed(() => {
       if (!artistGroups.value) return trackRows.value
@@ -294,17 +335,15 @@ export default {
           rows.push({ id: `artist:${artist}`, isArtistGroup: true, artist, count: indexes.length })
           if (collapsedArtists.value.has(artist)) continue
         }
-        for (const musicIndex of indexes) {
-          rows.push(trackRows.value[musicIndex])
+        for (const index of indexes) {
+          rows.push(trackRows.value[index])
         }
       }
       return rows
     })
-    const visibleTrackIndexes = computed(() =>
-      new Map(displayRows.value.map((row, index) => [row.musicIndex, index]))
+    const visibleTracks = computed(() =>
+      displayRows.value.filter((row) => !row.isArtistGroup).map((row) => row.music)
     )
-    const isTrackVisible = (index) =>
-      !artistGroups.value || visibleTrackIndexes.value.has(index)
 
     const toggleArtist = (artist) => {
       if (collapsedArtists.value.delete(artist)) return
@@ -313,20 +352,20 @@ export default {
     }
 
     const scrollToMusicIndex = (index, animate, onScrollEnd) => {
-      if (!artistGroups.value) {
-        listRef.value?.scrollToIndex(index, -150, animate, onScrollEnd)
-        return
+      let trackIndex = trackRows.value.findIndex((row) => row.musicIndex === index)
+      if (trackIndex < 0 && list.value[index]) {
+        clearFilters()
+        trackIndex = trackRows.value.findIndex((row) => row.musicIndex === index)
       }
-      if (!isTrackVisible(index)) {
-        for (const [artist, indexes] of artistGroups.value) {
-          if (!indexes.includes(index)) continue
+      for (const [artist, indexes] of artistGroups.value ?? []) {
+        if (indexes.includes(trackIndex)) {
           collapsedArtists.value.delete(artist)
           break
         }
       }
       void nextTick(() => {
-        const rowIndex = visibleTrackIndexes.value.get(index)
-        if (rowIndex !== undefined) {
+        const rowIndex = displayRows.value.findIndex((row) => row.musicIndex === index)
+        if (rowIndex >= 0) {
           listRef.value?.scrollToIndex(rowIndex, -150, animate, onScrollEnd)
         }
       })
@@ -335,12 +374,12 @@ export default {
     const { selectedList, listItemHeight, handleSelectData, removeAllSelect } = useList({
       listRef,
       list,
-      isTrackVisible,
+      visibleTracks,
     })
 
     const selectedMusicInArtistOrder = computed(() => {
       if (!artistGroups.value || selectedList.value.length < 2) return selectedList.value
-      const groups = groupLocalMusicByArtist(selectedList.value, props.groupArtists)
+      const groups = groupLocalMusicByArtist(selectedList.value, selectedArtists.value)
       return [...groups.values()].flatMap((indexes) =>
         indexes.map((index) => selectedList.value[index])
       )
@@ -351,6 +390,8 @@ export default {
       selectedList: selectedMusicInArtistOrder,
       list,
       removeAllSelect,
+      query,
+      localPlaybackList,
     })
 
     const {
@@ -431,13 +472,14 @@ export default {
       doubleClickPlay(index)
     }
     const handleListItemRightClick = (event, index) => {
+      if (!list.value[index]) return
       rightClickSelectedIndex.value = index
       showMenu(event, list.value[index], index)
     }
     const handleMenuClick = (action) => {
       let index = rightClickSelectedIndex.value
       rightClickSelectedIndex.value = -1
-      menuClick(action, index)
+      menuClick(list.value[index] ? action : null, index)
     }
     const handleListRightClick = (event) => {
       if (!event.target.classList.contains('select')) return
@@ -462,7 +504,7 @@ export default {
           handleShowDownloadModal(index, true)
           break
         case 'play':
-          handlePlayMusic(index, true)
+          handlePlayMusic(index)
           break
         case 'search':
           handleSearch(index)
@@ -477,6 +519,17 @@ export default {
     }
 
     return {
+      query,
+      filters,
+      options,
+      types,
+      isLocal,
+      total,
+      resultCount,
+      hasFilters,
+      wholeLibrarySearch,
+      setFilter,
+      clearFilters,
       listItemHeight,
       displayRows,
       collapsedArtists,
@@ -624,6 +677,10 @@ export default {
   position: relative;
 }
 
+.filterBar {
+  z-index: 2;
+}
+
 .playIcon {
   position: absolute;
   left: 0;
@@ -648,7 +705,8 @@ export default {
 
 .noItem {
   position: relative;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-flow: column nowrap;
   justify-content: center;

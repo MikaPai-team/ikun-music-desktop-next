@@ -1,6 +1,6 @@
-import { computed, ref, shallowRef, watch, onBeforeUnmount } from '@common/utils/vueTools'
+import { computed, ref, watch, onBeforeUnmount } from '@common/utils/vueTools'
+import { LIST_IDS } from '@common/constants'
 import { appSetting, updateSetting } from '@renderer/store/setting'
-import { getListMusics, overwriteListMusics } from '@renderer/store/list/action'
 import {
   FILTER_TYPES,
   emptyFilters,
@@ -11,25 +11,47 @@ import {
   getFilterOptions,
 } from './localFilter'
 
-export default ({ fullListId, viewListId }) => {
-  const fullList = shallowRef([])
-  const saved = parseLocalFilterState(appSetting['localMusic.filterState'])
+export default ({ props, list }) => {
+  const isLocal = computed(() => props.listId === LIST_IDS.LOCAL)
+  const saved = parseLocalFilterState(isLocal.value ? appSetting['localMusic.filterState'] : '')
   const query = ref(saved.query)
   const appliedQuery = ref(saved.query)
   const filters = ref(saved.filters)
-  const index = computed(() => indexLocalMusic(fullList.value))
+  const index = computed(() => indexLocalMusic(list.value))
+  const types = computed(() => {
+    const hasLocalFiles = isLocal.value || list.value.some((music) => music.source === 'local')
+    return FILTER_TYPES.filter((type) => {
+      if (type === 'folders' || type === 'formats') return hasLocalFiles
+      if (type === 'qualities') return !isLocal.value
+      return true
+    })
+  })
   const selectedArtists = computed(() => [...new Set(filters.value.artists)])
-  const filteredList = computed(() => {
-    const list = filterLocalMusic(index.value, filters.value, appliedQuery.value).map(
-      (item) => item.music
-    )
+  const group = (items) => {
+    const list = items.map((item) => item.music)
     if (selectedArtists.value.length < 2) return list
     const groups = groupLocalMusicByArtist(list, selectedArtists.value)
     return [...groups.values()].flatMap((indexes) => indexes.map((index) => list[index]))
+  }
+  const matches = computed(() =>
+    filterLocalMusic(index.value, filters.value, appliedQuery.value)
+  )
+  const wholeLibrarySearch = computed(() =>
+    isLocal.value &&
+    !!appliedQuery.value.trim() &&
+    !matches.value.length &&
+    types.value.some((type) => filters.value[type].length > 0)
+  )
+  const filteredList = computed(() => {
+    const items = wholeLibrarySearch.value
+      ? filterLocalMusic(index.value, emptyFilters(), appliedQuery.value)
+      : matches.value
+    return items.map((item) => item.music)
   })
+  const localPlaybackList = computed(() => group(filterLocalMusic(index.value, filters.value)))
   const options = computed(() =>
     Object.fromEntries(
-      FILTER_TYPES.map((type) => [
+      types.value.map((type) => [
         type,
         getFilterOptions(
           index.value,
@@ -39,41 +61,18 @@ export default ({ fullListId, viewListId }) => {
       ])
     )
   )
-  const total = computed(() => fullList.value.length)
+  const total = computed(() => list.value.length)
   const resultCount = computed(() => filteredList.value.length)
   const hasFilters = computed(
     () => !!query.value.trim() || FILTER_TYPES.some((type) => filters.value[type].length)
   )
-  const isLoading = ref(true)
-  const syncError = ref(false)
-  let ready = false
-  let disposed = false
   let searchTimer
-  let revision = 0
-  let syncQueue = Promise.resolve()
-
-  // IPC 覆盖串行执行，并跳过过时请求，快速输入/点选不会让旧结果覆盖新结果。
-  const syncView = () => {
-    const currentRevision = ++revision
-    syncQueue = syncQueue
-      .catch(() => {})
-      .then(async () => {
-        if (!ready || disposed || currentRevision !== revision) return
-        try {
-          await overwriteListMusics({ listId: viewListId, musicInfos: filteredList.value })
-          syncError.value = false
-        } catch (error) {
-          syncError.value = true
-          console.error(error)
-        }
-      })
-    return syncQueue
-  }
 
   // 设置合并只接受原始类型；用 JSON 字符串保存，写盘不等待搜索防抖或页面退出。
   watch(
     () => [query.value, filters.value],
     () => {
+      if (!isLocal.value) return
       updateSetting({
         'localMusic.filterState': JSON.stringify({ query: query.value, filters: filters.value }),
       })
@@ -86,13 +85,6 @@ export default ({ fullListId, viewListId }) => {
       appliedQuery.value = value
     }, 180)
   })
-  watch(
-    filteredList,
-    () => {
-      if (ready) void syncView()
-    },
-    { flush: 'sync' }
-  )
 
   const setFilter = (type, keys) => {
     filters.value = { ...filters.value, [type]: [...keys] }
@@ -103,43 +95,26 @@ export default ({ fullListId, viewListId }) => {
     filters.value = emptyFilters()
   }
 
-  const reloadFull = async () => {
-    try {
-      // 缓存预热保证首次覆盖也通过已有 myListUpdate 链路刷新表格与播放队列。
-      await getListMusics(viewListId)
-      const list = await getListMusics(fullListId)
-      if (disposed) return list.length
-      fullList.value = [...list]
-      ready = true
-      await syncView()
-      return list.length
-    } finally {
-      isLoading.value = false
-    }
-  }
-  const handleMyListUpdate = (ids) => {
-    if (ids.includes(fullListId)) void reloadFull().catch(console.error)
-  }
-  window.app_event.on('myListUpdate', handleMyListUpdate)
-  onBeforeUnmount(() => {
-    disposed = true
+  watch(() => props.listId, () => {
     clearTimeout(searchTimer)
-    window.app_event.off('myListUpdate', handleMyListUpdate)
+    clearFilters()
   })
+  onBeforeUnmount(() => clearTimeout(searchTimer))
 
   return {
     query,
     filters,
+    types,
+    isLocal,
+    filteredList,
+    wholeLibrarySearch,
+    localPlaybackList,
     selectedArtists,
     options,
     total,
     resultCount,
     hasFilters,
-    isLoading,
-    syncError,
-    reloadFull,
     setFilter,
     clearFilters,
-    retrySync: syncView,
   }
 }

@@ -2,6 +2,7 @@ import { ref, watch, computed, onBeforeUnmount } from '@common/utils/vueTools'
 import { playMusicInfo, playInfo } from '@renderer/store/player/state'
 import { getListMusics } from '@renderer/store/list/action'
 import { appSetting } from '@renderer/store/setting'
+import { LIST_IDS } from '@common/constants'
 
 export default ({ props, onLoadedList }) => {
   const rightClickSelectedIndex = ref(-1)
@@ -14,10 +15,11 @@ export default ({ props, onLoadedList }) => {
   const list = ref([])
   watch(
     () => props.listId,
-    (id) => {
+    (id, previousId) => {
+      if (previousId !== undefined) list.value = []
       getListMusics(id).then((l) => {
-        list.value = [...l]
         if (id != props.listId) return
+        list.value = [...l]
         onLoadedList()
       })
     },
@@ -26,10 +28,18 @@ export default ({ props, onLoadedList }) => {
     }
   )
 
-  const playerInfo = computed(() => ({
-    isPlayList: playMusicInfo.listId == props.listId,
-    playIndex: playInfo.playIndex,
-  }))
+  const playerInfo = computed(() => {
+    if (props.listId === LIST_IDS.LOCAL && playMusicInfo.listId === LIST_IDS.LOCAL_VIEW) {
+      return {
+        isPlayList: true,
+        playIndex: list.value.findIndex((music) => music.id === playMusicInfo.musicInfo?.id),
+      }
+    }
+    return {
+      isPlayList: playMusicInfo.listId === props.listId,
+      playIndex: playInfo.playIndex,
+    }
+  })
 
   const setSelectedIndex = (index) => {
     selectedIndex.value = index
@@ -38,8 +48,10 @@ export default ({ props, onLoadedList }) => {
   const isShowSource = computed(() => appSetting['list.isShowSource'])
 
   const handleMyListUpdate = (ids) => {
-    if (!ids.includes(props.listId)) return
-    getListMusics(props.listId).then((l) => {
+    const id = props.listId
+    if (!ids.includes(id)) return
+    getListMusics(id).then((l) => {
+      if (id !== props.listId) return
       list.value = [...l]
     })
   }

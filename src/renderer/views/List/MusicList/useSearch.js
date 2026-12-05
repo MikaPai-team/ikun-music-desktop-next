@@ -17,7 +17,7 @@ export default ({ setSelectedIndex, handlePlayMusic, scrollToMusicIndex }) => {
           setSelectedIndex(index)
           setTimeout(() => {
             setSelectedIndex(-1)
-            if (isPlay) handlePlayMusic(index)
+            if (isPlay) handlePlayMusic(index, true)
           }, 600)
         })
         break

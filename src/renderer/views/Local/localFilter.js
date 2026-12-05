@@ -1,4 +1,4 @@
-export const FILTER_TYPES = ['artists', 'albums', 'folders', 'formats']
+export const FILTER_TYPES = ['artists', 'albums', 'folders', 'formats', 'qualities']
 export const UNKNOWN_KEY = '__unknown__'
 export const emptyFilters = () => Object.fromEntries(FILTER_TYPES.map((type) => [type, []]))
 
@@ -61,16 +61,22 @@ export const indexLocalMusic = (list) =>
   list.map((music) => {
     const path = (music.meta?.filePath ?? '').replace(/\\/g, '/')
     const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) || '/' : ''
+    const local = !music.source || music.source === 'local'
     return {
       music,
       artists: getArtists(music),
       albums: [music.meta?.albumName?.trim() || UNKNOWN_KEY],
-      folders: [folder || UNKNOWN_KEY],
-      formats: [
-        (music.meta?.ext || path.match(/\.([^./]+)$/)?.[1] || UNKNOWN_KEY)
-          .replace(/^\./, '')
-          .toLowerCase(),
-      ],
+      folders: local ? [folder || UNKNOWN_KEY] : [],
+      formats: local
+        ? [
+            (music.meta?.ext || path.match(/\.([^./]+)$/)?.[1] || UNKNOWN_KEY)
+              .replace(/^\./, '')
+              .toLowerCase(),
+          ]
+        : [],
+      qualities: Object.keys(music.meta?._qualitys ?? {}).filter(
+        (key) => music.meta._qualitys[key]
+      ),
       search: normalizeSearch([music.name, music.singer, music.meta?.albumName, path].join(' ')),
     }
   })
@@ -79,7 +85,7 @@ export const indexLocalMusic = (list) =>
 export const filterLocalMusic = (index, filters, query = '', ignoredType) => {
   const words = normalizeSearch(query).trim().split(/\s+/).filter(Boolean)
   const selections = FILTER_TYPES.filter(
-    (type) => type !== ignoredType && filters[type].length
+    (type) => type !== ignoredType && filters[type]?.length
   ).map((type) => [type, new Set(filters[type])])
   return index.filter(
     (item) =>

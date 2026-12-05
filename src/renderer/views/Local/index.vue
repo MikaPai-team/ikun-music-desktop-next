@@ -16,52 +16,43 @@
         </base-btn>
       </div>
     </div>
-    <filter-bar
-      v-model:query="query"
-      :filters="filters"
-      :options="options"
-      :total="total"
-      :result-count="resultCount"
-      :has-filters="hasFilters"
-      @filter="setFilter"
-      @clear="clearFilters"
-    />
-    <div v-if="scanError || syncError" :class="$style.error" role="alert">
-      <span>{{ $t(scanError ? 'local__scan_error' : 'local__filter_error') }}</span>
-      <base-btn min @click="scanError ? handleScan() : retrySync()">{{
-        $t('local__retry')
-      }}</base-btn>
+    <div v-if="scanError" :class="$style.error" role="alert">
+      <span>{{ $t('local__scan_error') }}</span>
+      <base-btn min @click="handleScan">{{ $t('local__retry') }}</base-btn>
     </div>
     <div :class="$style.listWrap">
-      <music-list :list-id="viewListId" :group-artists="selectedArtists" />
-      <div v-if="isLoading || isScanning || !resultCount" :class="$style.empty">
-        <strong>{{
-          $t(
-            isLoading || isScanning
-              ? 'local__loading'
-              : hasFilters
-                ? 'local__no_results'
-                : 'local__empty_library'
-          )
-        }}</strong>
-        <p>
-          {{
-            $t(
-              isLoading || isScanning
-                ? 'local__loading_hint'
-                : hasFilters
-                  ? 'local__no_results_hint'
-                  : 'local__empty_library_hint'
-            )
-          }}
-        </p>
-        <base-btn
-          v-if="!isLoading && !isScanning"
-          @click="hasFilters ? clearFilters() : handleSelectDirectory()"
-        >
-          {{ $t(hasFilters ? 'local__clear_filter' : 'local__select_directory') }}
-        </base-btn>
-      </div>
+      <music-list ref="musicList" :list-id="listId" :loading="isLoading || isScanning">
+        <template #empty="{ hasFilters, clearFilters }">
+          <div :class="$style.empty">
+            <strong>{{
+              $t(
+                isLoading || isScanning
+                  ? 'local__loading'
+                  : hasFilters
+                    ? 'local__no_results'
+                    : 'local__empty_library'
+              )
+            }}</strong>
+            <p>
+              {{
+                $t(
+                  isLoading || isScanning
+                    ? 'local__loading_hint'
+                    : hasFilters
+                      ? 'local__no_results_hint'
+                      : 'local__empty_library_hint'
+                )
+              }}
+            </p>
+            <base-btn
+              v-if="!isLoading && !isScanning"
+              @click="hasFilters ? clearFilters() : handleSelectDirectory()"
+            >
+              {{ $t(hasFilters ? 'local__clear_filter' : 'local__select_directory') }}
+            </base-btn>
+          </div>
+        </template>
+      </music-list>
     </div>
   </div>
 </template>
@@ -70,11 +61,9 @@
 import { computed, onMounted, ref } from '@common/utils/vueTools'
 import { LIST_IDS } from '@common/constants'
 import { appSetting, updateSetting } from '@renderer/store/setting'
-import { overwriteListMusics } from '@renderer/store/list/action'
+import { getListMusics, overwriteListMusics } from '@renderer/store/list/action'
 import { showSelectDialog } from '@renderer/utils/ipc'
 import MusicList from '../List/MusicList/index.vue'
-import FilterBar from './components/FilterBar.vue'
-import useLocalFilter from './useLocalFilter'
 
 // 放在组件外，防止扫描中切换页面后重复扫描
 const isScanning = ref(false)
@@ -83,14 +72,12 @@ export default {
   name: 'Local',
   components: {
     MusicList,
-    FilterBar,
   },
   setup() {
     const listId = LIST_IDS.LOCAL
-    const viewListId = LIST_IDS.LOCAL_VIEW
     const directory = computed(() => appSetting['localMusic.directory'])
-
-    const localFilter = useLocalFilter({ fullListId: listId, viewListId })
+    const musicList = ref(null)
+    const isLoading = ref(true)
     const scanError = ref(false)
 
     const scanDirectory = async (dir) => {
@@ -101,7 +88,6 @@ export default {
         const filePaths = await window.lx.worker.main.getLocalMusicFiles(dir)
         const musicInfos = await window.lx.worker.main.createLocalMusicInfos(filePaths)
         await overwriteListMusics({ listId, musicInfos })
-        await localFilter.reloadFull()
       } catch (err) {
         console.log(err)
         scanError.value = true
@@ -118,7 +104,7 @@ export default {
       })
       if (canceled || !filePaths.length) return
       const dir = filePaths[0]
-      if (dir !== directory.value) localFilter.clearFilters()
+      if (dir !== directory.value) musicList.value?.clearFilters()
       updateSetting({ 'localMusic.directory': dir })
       await scanDirectory(dir)
     }
@@ -127,19 +113,22 @@ export default {
 
     onMounted(async () => {
       try {
-        const count = await localFilter.reloadFull()
-        if (!count && directory.value) void scanDirectory(directory.value)
+        const list = await getListMusics(listId)
+        if (!list.length && directory.value) void scanDirectory(directory.value)
       } catch (error) {
         console.error(error)
         scanError.value = true
+      } finally {
+        isLoading.value = false
       }
     })
 
     return {
-      viewListId,
+      listId,
+      musicList,
+      isLoading,
       directory,
       isScanning,
-      ...localFilter,
       scanError,
       handleSelectDirectory,
       handleScan,
@@ -200,8 +189,6 @@ export default {
   position: relative;
 }
 .empty {
-  position: absolute;
-  inset: 40px 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;

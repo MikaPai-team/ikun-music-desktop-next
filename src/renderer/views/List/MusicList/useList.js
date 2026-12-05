@@ -45,7 +45,7 @@ const useKeyEvent = ({ handleSelectAllData, listRef }) => {
   return keyEvent
 }
 
-export default ({ listRef, list, isTrackVisible }) => {
+export default ({ listRef, list, visibleTracks }) => {
   const selectedList = ref([])
 
   let lastSelectIndex = -1
@@ -57,41 +57,37 @@ export default ({ listRef, list, isTrackVisible }) => {
 
   const removeAllSelect = () => {
     selectedList.value = []
+    lastSelectIndex = -1
   }
   const handleSelectAllData = () => {
-    removeAllSelect()
-    selectedList.value = list.value.filter((_, index) => isTrackVisible(index))
+    selectedList.value = [...visibleTracks.value]
+    lastSelectIndex = 0
   }
   const keyEvent = useKeyEvent({ listRef, handleSelectAllData })
 
   const handleSelectData = (clickIndex) => {
+    const music = list.value[clickIndex]
+    const visibleIndex = visibleTracks.value.indexOf(music)
+    if (visibleIndex < 0) return
     if (keyEvent.isShiftDown) {
       if (selectedList.value.length) {
-        removeAllSelect()
-        if (lastSelectIndex != clickIndex) {
-          let _lastSelectIndex = lastSelectIndex
-          let isNeedReverse = false
-          if (clickIndex < _lastSelectIndex) {
-            let temp = _lastSelectIndex
-            _lastSelectIndex = clickIndex
-            clickIndex = temp
-            isNeedReverse = true
-          }
-          selectedList.value = list.value
-            .slice(_lastSelectIndex, clickIndex + 1)
-            .filter((_, index) => isTrackVisible(_lastSelectIndex + index))
-          if (isNeedReverse) selectedList.value.reverse()
+        selectedList.value = []
+        if (lastSelectIndex !== visibleIndex) {
+          selectedList.value = visibleTracks.value.slice(
+            Math.min(lastSelectIndex, visibleIndex),
+            Math.max(lastSelectIndex, visibleIndex) + 1
+          )
+          if (visibleIndex < lastSelectIndex) selectedList.value.reverse()
         }
       } else {
-        selectedList.value.push(list.value[clickIndex])
-        lastSelectIndex = clickIndex
+        selectedList.value.push(music)
+        lastSelectIndex = visibleIndex
       }
     } else if (keyEvent.isModDown) {
-      lastSelectIndex = clickIndex
-      let item = list.value[clickIndex]
-      let index = selectedList.value.indexOf(item)
+      lastSelectIndex = visibleIndex
+      let index = selectedList.value.indexOf(music)
       if (index < 0) {
-        selectedList.value.push(item)
+        selectedList.value.push(music)
       } else {
         selectedList.value.splice(index, 1)
       }
@@ -100,7 +96,7 @@ export default ({ listRef, list, isTrackVisible }) => {
     }
   }
 
-  watch(list, removeAllSelect)
+  watch(visibleTracks, removeAllSelect)
 
   return {
     selectedList,
