@@ -45,7 +45,7 @@ const useKeyEvent = ({ handleSelectAllData, listRef }) => {
   return keyEvent
 }
 
-export default ({ listRef, list }) => {
+export default ({ listRef, list, isTrackVisible }) => {
   const selectedList = ref([])
 
   let lastSelectIndex = -1
@@ -60,7 +60,7 @@ export default ({ listRef, list }) => {
   }
   const handleSelectAllData = () => {
     removeAllSelect()
-    selectedList.value = [...list.value]
+    selectedList.value = list.value.filter((_, index) => isTrackVisible(index))
   }
   const keyEvent = useKeyEvent({ listRef, handleSelectAllData })
 
@@ -77,7 +77,9 @@ export default ({ listRef, list }) => {
             clickIndex = temp
             isNeedReverse = true
           }
-          selectedList.value = list.value.slice(_lastSelectIndex, clickIndex + 1)
+          selectedList.value = list.value
+            .slice(_lastSelectIndex, clickIndex + 1)
+            .filter((_, index) => isTrackVisible(_lastSelectIndex + index))
           if (isNeedReverse) selectedList.value.reverse()
         }
       } else {

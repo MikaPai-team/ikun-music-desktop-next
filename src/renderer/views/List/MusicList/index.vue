@@ -23,10 +23,9 @@
     </div>
     <div v-show="list.length" ref="dom_listContent" :class="$style.content">
       <base-virtualized-list
-        v-if="actionButtonsVisible"
         ref="listRef"
-        v-slot="{ item, index }"
-        :list="list"
+        v-slot="{ item: { isArtistGroup, artist, count, music, musicIndex } }"
+        :list="displayRows"
         key-name="id"
         :item-height="listItemHeight"
         container-class="scroll"
@@ -34,185 +33,128 @@
         @scroll="saveListPosition"
         @contextmenu.capture="handleListRightClick"
       >
-        <div
-          class="list-item"
-          :class="[
-            { [$style.active]: playerInfo.isPlayList && playerInfo.playIndex === index },
-            { selected: selectedIndex == index || rightClickSelectedIndex == index },
-            { active: selectedList.includes(item) },
-            { disabled: !assertApiSupport(item.source) },
-          ]"
-          @click="handleListItemClick($event, index)"
-          @contextmenu="handleListItemRightClick($event, index)"
+        <button
+          v-if="isArtistGroup"
+          type="button"
+          :class="$style.artistGroup"
+          :aria-expanded="!collapsedArtists.has(artist)"
+          @click="toggleArtist(artist)"
         >
-          <div class="list-item-cell no-select" :class="$style.num" style="flex: 0 0 5%">
-            <transition name="play-active">
-              <div
-                v-if="playerInfo.isPlayList && playerInfo.playIndex === index"
-                :class="$style.playIcon"
-              >
-                <svg
-                  version="1.1"
-                  xmlns="http://www.w3.org/2000/svg"
-                  xlink="http://www.w3.org/1999/xlink"
-                  height="50%"
-                  viewBox="0 0 512 512"
-                  space="preserve"
+          <span :class="$style.chevron" aria-hidden="true" />
+          <span :class="$style.artistName" :title="artist === unknownArtist ? undefined : artist">{{
+            artist === unknownArtist ? $t('local__unknown_artists') : artist
+          }}</span>
+          <span :class="$style.artistCount">{{ $t('local__total_count', { count }) }}</span>
+        </button>
+        <template v-else>
+          <div
+            class="list-item"
+            :class="[
+              { [$style.active]: playerInfo.isPlayList && playerInfo.playIndex === musicIndex },
+              { selected: selectedIndex == musicIndex || rightClickSelectedIndex == musicIndex },
+              { active: selectedList.includes(music) },
+              { disabled: !assertApiSupport(music.source) },
+            ]"
+            @click="handleListItemClick(musicIndex)"
+            @contextmenu="handleListItemRightClick($event, musicIndex)"
+          >
+            <div class="list-item-cell no-select" :class="$style.num" style="flex: 0 0 5%">
+              <transition name="play-active">
+                <div
+                  v-if="playerInfo.isPlayList && playerInfo.playIndex === musicIndex"
+                  :class="$style.playIcon"
                 >
-                  <use xlink:href="#icon-play-outline" />
-                </svg>
-              </div>
-              <div v-else class="num">{{ index + 1 }}</div>
-            </transition>
-          </div>
-          <div class="list-item-cell auto name" :aria-label="item.name">
-            <span class="select name" :aria-label="item.name">{{ item.name }}</span>
-            <span
-              v-if="item.source != 'local' && item.meta._qualitys.master"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_master') }}</span
+                  <svg
+                    version="1.1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    xlink="http://www.w3.org/1999/xlink"
+                    height="50%"
+                    viewBox="0 0 512 512"
+                    space="preserve"
+                  >
+                    <use xlink:href="#icon-play-outline" />
+                  </svg>
+                </div>
+                <div v-else class="num">{{ musicIndex + 1 }}</div>
+              </transition>
+            </div>
+            <div
+              class="list-item-cell auto name"
+              :aria-label="actionButtonsVisible ? music.name : undefined"
             >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.atmos_plus"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_atmos_plus') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.atmos"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_atmos') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.hires"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_hires') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.flac"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys['320k']"
-              class="no-select badge badge-theme-secondary"
-              >{{ $t('tag__high_quality') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys['128k']"
-              class="no-select badge badge-theme-secondary"
-              >128K</span
-            >
-            <span v-if="isShowSource" class="no-select badge badge-theme-tertiary">{{
-              $t(`source_${item.source}`)
-            }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 22%">
-            <span class="select" :aria-label="item.singer">{{ item.singer }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 22%">
-            <span class="select" :aria-label="item.meta.albumName">{{ item.meta.albumName }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 9%">
-            <span class="no-select">{{ item.interval || '--/--' }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 16%; padding-left: 0; padding-right: 0">
-            <material-list-buttons
-              :index="index"
-              :download-btn="assertApiSupport(item.source) && item.source != 'local'"
-              @btn-click="handleListBtnClick"
-            />
-          </div>
-        </div>
-      </base-virtualized-list>
-      <base-virtualized-list
-        v-else
-        ref="listRef"
-        v-slot="{ item, index }"
-        :list="list"
-        key-name="id"
-        :item-height="listItemHeight"
-        container-class="scroll"
-        content-class="list"
-        @scroll="saveListPosition"
-        @contextmenu.capture="handleListRightClick"
-      >
-        <div
-          class="list-item"
-          :class="[
-            { [$style.active]: playerInfo.isPlayList && playerInfo.playIndex === index },
-            { selected: selectedIndex == index || rightClickSelectedIndex == index },
-            { active: selectedList.includes(item) },
-            { disabled: !assertApiSupport(item.source) },
-          ]"
-          @click="handleListItemClick($event, index)"
-          @contextmenu="handleListItemRightClick($event, index)"
-        >
-          <div class="list-item-cell no-select" :class="$style.num" style="flex: 0 0 5%">
-            <transition name="play-active">
-              <div
-                v-if="playerInfo.isPlayList && playerInfo.playIndex === index"
-                :class="$style.playIcon"
+              <span class="select name" :aria-label="music.name">{{ music.name }}</span>
+              <span
+                v-if="music.source != 'local' && music.meta._qualitys.master"
+                class="no-select badge badge-theme-primary"
+                >{{ $t('tag__lossless_master') }}</span
               >
-                <svg
-                  version="1.1"
-                  xmlns="http://www.w3.org/2000/svg"
-                  xlink="http://www.w3.org/1999/xlink"
-                  height="50%"
-                  viewBox="0 0 512 512"
-                  space="preserve"
-                >
-                  <use xlink:href="#icon-play-outline" />
-                </svg>
-              </div>
-              <div v-else class="num">{{ index + 1 }}</div>
-            </transition>
+              <span
+                v-else-if="
+                  actionButtonsVisible && music.source != 'local' && music.meta._qualitys.atmos_plus
+                "
+                class="no-select badge badge-theme-primary"
+                >{{ $t('tag__lossless_atmos_plus') }}</span
+              >
+              <span
+                v-else-if="music.source != 'local' && music.meta._qualitys.atmos"
+                class="no-select badge badge-theme-primary"
+                >{{ $t('tag__lossless_atmos') }}</span
+              >
+              <span
+                v-else-if="music.source != 'local' && music.meta._qualitys.hires"
+                class="no-select badge badge-theme-primary"
+                >{{ $t('tag__lossless_hires') }}</span
+              >
+              <span
+                v-else-if="music.source != 'local' && music.meta._qualitys.flac"
+                class="no-select badge badge-theme-primary"
+                >{{ $t('tag__lossless') }}</span
+              >
+              <span
+                v-else-if="music.source != 'local' && music.meta._qualitys['320k']"
+                class="no-select badge badge-theme-secondary"
+                >{{ $t('tag__high_quality') }}</span
+              >
+              <span
+                v-else-if="music.source != 'local' && music.meta._qualitys['128k']"
+                class="no-select badge badge-theme-secondary"
+                >128K</span
+              >
+              <span v-if="isShowSource" class="no-select badge badge-theme-tertiary">{{
+                $t(`source_${music.source}`)
+              }}</span>
+            </div>
+            <div
+              class="list-item-cell"
+              :style="{ flex: actionButtonsVisible ? '0 0 22%' : '0 0 25%' }"
+            >
+              <span class="select" :aria-label="music.singer">{{ music.singer }}</span>
+            </div>
+            <div
+              class="list-item-cell"
+              :style="{ flex: actionButtonsVisible ? '0 0 22%' : '0 0 28%' }"
+            >
+              <span class="select" :aria-label="music.meta.albumName">{{ music.meta.albumName }}</span>
+            </div>
+            <div
+              class="list-item-cell"
+              :style="{ flex: actionButtonsVisible ? '0 0 9%' : '0 0 10%' }"
+            >
+              <span class="no-select">{{ music.interval || '--/--' }}</span>
+            </div>
+            <div
+              v-if="actionButtonsVisible"
+              class="list-item-cell"
+              style="flex: 0 0 16%; padding-left: 0; padding-right: 0"
+            >
+              <material-list-buttons
+                :index="musicIndex"
+                :download-btn="assertApiSupport(music.source) && music.source != 'local'"
+                @btn-click="handleListBtnClick"
+              />
+            </div>
           </div>
-          <div class="list-item-cell auto name">
-            <span class="select name" :aria-label="item.name">{{ item.name }}</span>
-            <span
-              v-if="item.source != 'local' && item.meta._qualitys.master"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_master') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.atmos"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_atmos') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.hires"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless_hires') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys.flac"
-              class="no-select badge badge-theme-primary"
-              >{{ $t('tag__lossless') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys['320k']"
-              class="no-select badge badge-theme-secondary"
-              >{{ $t('tag__high_quality') }}</span
-            >
-            <span
-              v-else-if="item.source != 'local' && item.meta._qualitys['128k']"
-              class="no-select badge badge-theme-secondary"
-              >128K</span
-            >
-            <span v-if="isShowSource" class="no-select badge badge-theme-tertiary">{{
-              $t(`source_${item.source}`)
-            }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 25%">
-            <span class="select" :aria-label="item.singer">{{ item.singer }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 28%">
-            <span class="select" :aria-label="item.meta.albumName">{{ item.meta.albumName }}</span>
-          </div>
-          <div class="list-item-cell" style="flex: 0 0 10%">
-            <span class="no-select">{{ item.interval || '--/--' }}</span>
-          </div>
-        </div>
+        </template>
       </base-virtualized-list>
     </div>
     <div v-show="!list.length" :class="$style.noItem">
@@ -230,7 +172,7 @@
       v-model:show="isShowListAddMultiple"
       :from-list-id="listId"
       :is-move="isMoveMultiple"
-      :music-list="selectedList"
+      :music-list="selectedMusicInArtistOrder"
       :exclude-list-id="excludeListIds"
       teleport="#view"
       @confirm="removeAllSelect"
@@ -271,6 +213,8 @@
 </template>
 
 <script>
+import { computed, nextTick, ref } from '@common/utils/vueTools'
+import { groupLocalMusicByArtist, UNKNOWN_KEY } from '../../Local/localFilter'
 import { clipboardWriteText } from '@common/utils/electron'
 import { assertApiSupport } from '@renderer/store/utils'
 import SearchList from './components/SearchList.vue'
@@ -299,6 +243,10 @@ export default {
     listId: {
       type: String,
       required: true,
+    },
+    groupArtists: {
+      type: Array,
+      default: () => [],
     },
   },
   emits: ['show-menu'],
@@ -330,14 +278,77 @@ export default {
       excludeListIds,
     } = useListInfo({ props, onLoadedList })
 
+    const collapsedArtists = ref(new Set())
+    const artistGroups = computed(() =>
+      props.groupArtists.length > 1 ? groupLocalMusicByArtist(list.value, props.groupArtists) : null
+    )
+    const trackRows = computed(() =>
+      list.value.map((music, musicIndex) => ({ id: `track:${music.id}`, music, musicIndex }))
+    )
+    const displayRows = computed(() => {
+      if (!artistGroups.value) return trackRows.value
+      const rows = []
+      for (const [artist, indexes] of artistGroups.value) {
+        if (!indexes.length) continue
+        if (artist !== null) {
+          rows.push({ id: `artist:${artist}`, isArtistGroup: true, artist, count: indexes.length })
+          if (collapsedArtists.value.has(artist)) continue
+        }
+        for (const musicIndex of indexes) {
+          rows.push(trackRows.value[musicIndex])
+        }
+      }
+      return rows
+    })
+    const visibleTrackIndexes = computed(() =>
+      new Map(displayRows.value.map((row, index) => [row.musicIndex, index]))
+    )
+    const isTrackVisible = (index) =>
+      !artistGroups.value || visibleTrackIndexes.value.has(index)
+
+    const toggleArtist = (artist) => {
+      if (collapsedArtists.value.delete(artist)) return
+      collapsedArtists.value.add(artist)
+      removeAllSelect()
+    }
+
+    const scrollToMusicIndex = (index, animate, onScrollEnd) => {
+      if (!artistGroups.value) {
+        listRef.value?.scrollToIndex(index, -150, animate, onScrollEnd)
+        return
+      }
+      if (!isTrackVisible(index)) {
+        for (const [artist, indexes] of artistGroups.value) {
+          if (!indexes.includes(index)) continue
+          collapsedArtists.value.delete(artist)
+          break
+        }
+      }
+      void nextTick(() => {
+        const rowIndex = visibleTrackIndexes.value.get(index)
+        if (rowIndex !== undefined) {
+          listRef.value?.scrollToIndex(rowIndex, -150, animate, onScrollEnd)
+        }
+      })
+    }
+
     const { selectedList, listItemHeight, handleSelectData, removeAllSelect } = useList({
       listRef,
       list,
+      isTrackVisible,
+    })
+
+    const selectedMusicInArtistOrder = computed(() => {
+      if (!artistGroups.value || selectedList.value.length < 2) return selectedList.value
+      const groups = groupLocalMusicByArtist(selectedList.value, props.groupArtists)
+      return [...groups.values()].flatMap((indexes) =>
+        indexes.map((index) => selectedList.value[index])
+      )
     })
 
     const { handlePlayMusic, handlePlayMusicLater, doubleClickPlay } = usePlay({
       props,
-      selectedList,
+      selectedList: selectedMusicInArtistOrder,
       list,
       removeAllSelect,
     })
@@ -403,7 +414,7 @@ export default {
     const { isShowSearchBar, searchList, handleMusicSearchAction } = useSearch({
       setSelectedIndex,
       handlePlayMusic,
-      listRef,
+      scrollToMusicIndex,
     })
 
     const { saveListPosition, restoreScroll } = useListScroll({
@@ -411,9 +422,10 @@ export default {
       listRef,
       list,
       handleRestoreScroll,
+      scrollToMusicIndex,
     })
 
-    const handleListItemClick = (event, index) => {
+    const handleListItemClick = (index) => {
       if (rightClickSelectedIndex.value > -1) return
       handleSelectData(index)
       doubleClickPlay(index)
@@ -466,8 +478,13 @@ export default {
 
     return {
       listItemHeight,
+      displayRows,
+      collapsedArtists,
+      toggleArtist,
+      unknownArtist: UNKNOWN_KEY,
       handleListItemClick,
       selectedList,
+      selectedMusicInArtistOrder,
       handleListItemRightClick,
       removeAllSelect,
       handleListBtnClick,
@@ -550,6 +567,53 @@ export default {
       display: inline-block;
     }
   }
+}
+
+.artistGroup {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--color-primary-alpha-900);
+  background: var(--color-content-background);
+  color: var(--color-primary-font-hover);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-primary-alpha-900);
+  }
+
+  &[aria-expanded='true'] .chevron {
+    transform: rotate(45deg);
+  }
+}
+
+.chevron {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.artistName {
+  min-width: 0;
+  font-weight: 600;
+  .mixin-ellipsis-1();
+}
+
+.artistCount {
+  flex: none;
+  color: var(--color-font-label);
+  font-size: 0.85em;
 }
 
 .num {

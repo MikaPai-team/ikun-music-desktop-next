@@ -3,16 +3,12 @@ import { useRoute, useRouter } from '@common/utils/vueRouter'
 import { setListPosition, getListPosition } from '@renderer/utils/data'
 import { appSetting } from '@renderer/store/setting'
 
-export default ({ props, listRef, list, handleRestoreScroll }) => {
+export default ({ props, listRef, list, handleRestoreScroll, scrollToMusicIndex }) => {
   const route = useRoute()
   const router = useRouter()
 
   const saveListPosition = () => {
     setListPosition(props.listId, listRef.value?.getScrollTop() || 0)
-  }
-
-  const handleScrollList = (index, isAnimation, callback = () => {}) => {
-    listRef.value.scrollToIndex(index, -150, isAnimation, callback)
   }
 
   const restoreScroll = async (index, isAnimation) => {
@@ -26,7 +22,7 @@ export default ({ props, listRef, list, handleRestoreScroll }) => {
       return
     }
 
-    handleScrollList(index, isAnimation)
+    scrollToMusicIndex(Number(index), isAnimation, () => {})
   }
 
   onMounted(() => {

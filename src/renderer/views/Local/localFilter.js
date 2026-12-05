@@ -27,21 +27,43 @@ export const normalizeSearch = (value) =>
     .normalize('NFKC')
     .toLocaleLowerCase()
 
+const getArtists = (music) => {
+  const artists = (music.singer ?? '')
+    .split('、')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  return artists.length ? [...new Set(artists)] : [UNKNOWN_KEY]
+}
+
+// 合唱归到最先选中的匹配歌手，每首歌曲在播放列表里只出现一次。
+export const groupLocalMusicByArtist = (list, selectedArtists) => {
+  const artistOrder = new Map([...new Set(selectedArtists)].map((artist, i) => [artist, i]))
+  const groups = new Map([...artistOrder.keys()].map((artist) => [artist, []]))
+  const ungrouped = []
+  list.forEach((music, index) => {
+    let firstMatch
+    let firstRank = Infinity
+    for (const artist of getArtists(music)) {
+      const rank = artistOrder.get(artist)
+      if (rank !== undefined && rank < firstRank) {
+        firstRank = rank
+        firstMatch = artist
+      }
+    }
+    const group = groups.get(firstMatch) ?? ungrouped
+    group.push(index)
+  })
+  if (ungrouped.length) groups.set(null, ungrouped)
+  return groups
+}
+
 export const indexLocalMusic = (list) =>
   list.map((music) => {
-    const artists = [
-      ...new Set(
-        (music.singer ?? '')
-          .split('、')
-          .map((name) => name.trim())
-          .filter(Boolean)
-      ),
-    ]
     const path = (music.meta?.filePath ?? '').replace(/\\/g, '/')
     const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) || '/' : ''
     return {
       music,
-      artists: artists.length ? artists : [UNKNOWN_KEY],
+      artists: getArtists(music),
       albums: [music.meta?.albumName?.trim() || UNKNOWN_KEY],
       folders: [folder || UNKNOWN_KEY],
       formats: [

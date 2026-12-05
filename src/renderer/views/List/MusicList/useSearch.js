@@ -1,6 +1,6 @@
 import { ref, onBeforeUnmount } from '@common/utils/vueTools'
 
-export default ({ setSelectedIndex, handlePlayMusic, listRef }) => {
+export default ({ setSelectedIndex, handlePlayMusic, scrollToMusicIndex }) => {
   const isShowSearchBar = ref(false)
   const searchList = ref([])
 
@@ -13,7 +13,7 @@ export default ({ setSelectedIndex, handlePlayMusic, listRef }) => {
     switch (action) {
       case 'listClick':
         if (index < 0) return
-        listRef.value.scrollToIndex(index, -150, true, () => {
+        scrollToMusicIndex(index, true, () => {
           setSelectedIndex(index)
           setTimeout(() => {
             setSelectedIndex(-1)

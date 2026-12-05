@@ -7,6 +7,7 @@ import {
   parseLocalFilterState,
   indexLocalMusic,
   filterLocalMusic,
+  groupLocalMusicByArtist,
   getFilterOptions,
 } from './localFilter'
 
@@ -17,9 +18,15 @@ export default ({ fullListId, viewListId }) => {
   const appliedQuery = ref(saved.query)
   const filters = ref(saved.filters)
   const index = computed(() => indexLocalMusic(fullList.value))
-  const filteredList = computed(() =>
-    filterLocalMusic(index.value, filters.value, appliedQuery.value).map((item) => item.music)
-  )
+  const selectedArtists = computed(() => [...new Set(filters.value.artists)])
+  const filteredList = computed(() => {
+    const list = filterLocalMusic(index.value, filters.value, appliedQuery.value).map(
+      (item) => item.music
+    )
+    if (selectedArtists.value.length < 2) return list
+    const groups = groupLocalMusicByArtist(list, selectedArtists.value)
+    return [...groups.values()].flatMap((indexes) => indexes.map((index) => list[index]))
+  })
   const options = computed(() =>
     Object.fromEntries(
       FILTER_TYPES.map((type) => [
@@ -123,6 +130,7 @@ export default ({ fullListId, viewListId }) => {
   return {
     query,
     filters,
+    selectedArtists,
     options,
     total,
     resultCount,

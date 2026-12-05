@@ -33,7 +33,7 @@
       }}</base-btn>
     </div>
     <div :class="$style.listWrap">
-      <music-list :list-id="viewListId" />
+      <music-list :list-id="viewListId" :group-artists="selectedArtists" />
       <div v-if="isLoading || isScanning || !resultCount" :class="$style.empty">
         <strong>{{
           $t(
