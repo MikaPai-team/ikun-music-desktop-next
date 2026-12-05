@@ -6,7 +6,7 @@
       </div>
 
       <label :class="$style.searchBox">
-        <svg-icon :class="$style.searchIcon" name="search" aria-hidden="true" />
+        <svg-icon :class="$style.searchIcon" name="search" viewBox="0 0 30.239 30.239" />
         <input
           v-model="searchText"
           :class="$style.searchInput"
@@ -418,6 +418,7 @@ export default {
   border: 1px solid var(--color-divider);
   border-radius: 8px;
   background: var(--color-control-fill);
+  font-size: 13px;
   transition: border-color 0.15s ease;
 
   &:focus-within {
@@ -439,7 +440,6 @@ export default {
   background: transparent;
   color: var(--color-font);
   font: inherit;
-  font-size: 13px;
 
   &::placeholder {
     color: var(--color-font-label);
