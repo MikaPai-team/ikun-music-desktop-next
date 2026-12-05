@@ -1,5 +1,5 @@
 import { LIST_IDS } from '@common/constants'
-import { toRaw } from '@common/utils/vueTools'
+import { toRaw, watch } from '@common/utils/vueTools'
 import { addTempPlayList, removeTempPlayList } from '@renderer/store/player/action'
 import { playInfo, playMusicInfo, tempPlayList } from '@renderer/store/player/state'
 import { getListMusics, overwriteListMusics } from '@renderer/store/list/action'
@@ -8,7 +8,36 @@ import { dialog } from '@renderer/plugins/Dialog'
 
 let localPlayback = Promise.resolve()
 
-export default ({ props, selectedList, list, removeAllSelect, query, localPlaybackList }) => {
+export default ({
+  props,
+  selectedList,
+  list,
+  removeAllSelect,
+  query,
+  localPlaybackList,
+  localPlaybackQueue,
+}) => {
+  let queueLoadId = 0
+  watch(
+    () => [props.listId, playInfo.playerListId],
+    ([listId, playerListId]) => {
+      const loadId = ++queueLoadId
+      if (listId !== LIST_IDS.LOCAL || playerListId !== LIST_IDS.LOCAL_VIEW) {
+        localPlaybackQueue.value = []
+        return
+      }
+      void getListMusics(LIST_IDS.LOCAL_VIEW).then((queue) => {
+        if (
+          loadId === queueLoadId &&
+          props.listId === LIST_IDS.LOCAL &&
+          playInfo.playerListId === LIST_IDS.LOCAL_VIEW
+        ) {
+          localPlaybackQueue.value = queue
+        }
+      }).catch((error) => console.error(error))
+    },
+    { immediate: true }
+  )
   let clickTime = 0
   let clickIndex = -1
 
@@ -45,6 +74,8 @@ export default ({ props, selectedList, list, removeAllSelect, query, localPlayba
         if (!keepQueue || needsSong) await overwriteListMusics({ listId, musicInfos: queue })
         if (keepQueue && playInfo.playerListId !== listId) return
         playListById(listId, music.id, { preserveQueue: keepQueue })
+        queueLoadId++
+        localPlaybackQueue.value = queue
       })
       .catch((error) => {
         console.error(error)

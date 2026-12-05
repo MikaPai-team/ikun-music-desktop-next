@@ -212,6 +212,7 @@
   "local__filtered_count": "{count} of {total} songs",
   "local__remove_filter": "Remove filter: {name}",
   "local__unknown_artists": "Unknown artist",
+  "local__single_tracks": "Singles",
   "local__unknown_albums": "Unknown album",
   "local__unknown_folders": "Unknown folder",
   "local__unknown_formats": "Unknown format",

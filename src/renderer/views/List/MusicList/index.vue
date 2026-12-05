@@ -39,7 +39,7 @@
     <div v-show="resultCount && !loading" ref="dom_listContent" :class="$style.content">
       <base-virtualized-list
         ref="listRef"
-        v-slot="{ item: { isArtistGroup, artist, count, music, musicIndex } }"
+        v-slot="{ item: { isArtistGroup, artist, groupKey, groupType, count, music, musicIndex } }"
         :list="displayRows"
         key-name="id"
         :item-height="listItemHeight"
@@ -52,12 +52,16 @@
           v-if="isArtistGroup"
           type="button"
           :class="$style.artistGroup"
-          :aria-expanded="!collapsedArtists.has(artist)"
-          @click="toggleArtist(artist)"
+          :aria-expanded="!collapsedArtists.has(groupKey)"
+          @click="toggleArtist(groupKey)"
         >
           <span :class="$style.chevron" aria-hidden="true" />
-          <span :class="$style.artistName" :title="artist === unknownArtist ? undefined : artist">{{
-            artist === unknownArtist ? $t('local__unknown_artists') : artist
+          <span :class="$style.artistName" :title="groupType === 'artist' ? artist : undefined">{{
+            groupType === 'singles'
+              ? $t('local__single_tracks')
+              : artist === unknownArtist
+                ? $t('local__unknown_artists')
+                : artist
           }}</span>
           <span :class="$style.artistCount">{{ $t('local__total_count', { count }) }}</span>
         </button>
@@ -312,6 +316,8 @@ export default {
       clearFilters,
     } = useListFilter({ props, list })
     const collapsedArtists = ref(new Set())
+    const singleTracksGroupKey = '__queued_singles__'
+    const localPlaybackQueue = ref([])
     watch(() => props.listId, () => collapsedArtists.value.clear())
     const artistGroups = computed(() =>
       selectedArtists.value.length > 1 && !wholeLibrarySearch.value
@@ -319,6 +325,14 @@ export default {
         : null
     )
     const sourceIndexes = computed(() => new Map(list.value.map((music, index) => [music.id, index])))
+    const queuedSingles = computed(() => {
+      if (!artistGroups.value) return []
+      const visibleIds = new Set(localPlaybackList.value.map((music) => music.id))
+      return localPlaybackQueue.value
+        .filter((music) => !visibleIds.has(music.id))
+        .map((music) => ({ music, musicIndex: sourceIndexes.value.get(music.id) }))
+        .filter(({ musicIndex }) => musicIndex !== undefined)
+    })
     const trackRows = computed(() =>
       filteredList.value.map((music) => ({
         id: `track:${music.id}`,
@@ -332,11 +346,36 @@ export default {
       for (const [artist, indexes] of artistGroups.value) {
         if (!indexes.length) continue
         if (artist !== null) {
-          rows.push({ id: `artist:${artist}`, isArtistGroup: true, artist, count: indexes.length })
+          rows.push({
+            id: `artist:${artist}`,
+            isArtistGroup: true,
+            artist,
+            groupKey: artist,
+            groupType: 'artist',
+            count: indexes.length,
+          })
           if (collapsedArtists.value.has(artist)) continue
         }
         for (const index of indexes) {
           rows.push(trackRows.value[index])
+        }
+      }
+      if (queuedSingles.value.length) {
+        rows.push({
+          id: `artist:${singleTracksGroupKey}`,
+          isArtistGroup: true,
+          groupKey: singleTracksGroupKey,
+          groupType: 'singles',
+          count: queuedSingles.value.length,
+        })
+        if (!collapsedArtists.value.has(singleTracksGroupKey)) {
+          rows.push(
+            ...queuedSingles.value.map(({ music, musicIndex }) => ({
+              id: `track:${music.id}`,
+              music,
+              musicIndex,
+            }))
+          )
         }
       }
       return rows
@@ -362,6 +401,9 @@ export default {
           collapsedArtists.value.delete(artist)
           break
         }
+      }
+      if (queuedSingles.value.some((row) => row.musicIndex === index)) {
+        collapsedArtists.value.delete(singleTracksGroupKey)
       }
       void nextTick(() => {
         const rowIndex = displayRows.value.findIndex((row) => row.musicIndex === index)
@@ -392,6 +434,7 @@ export default {
       removeAllSelect,
       query,
       localPlaybackList,
+      localPlaybackQueue,
     })
 
     const {
@@ -535,6 +578,7 @@ export default {
       collapsedArtists,
       toggleArtist,
       unknownArtist: UNKNOWN_KEY,
+      localPlaybackQueue,
       handleListItemClick,
       selectedList,
       selectedMusicInArtistOrder,

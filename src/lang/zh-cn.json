@@ -212,6 +212,7 @@
   "local__filtered_count": "找到 {count} 首 / 共 {total} 首",
   "local__remove_filter": "移除筛选：{name}",
   "local__unknown_artists": "未知歌手",
+  "local__single_tracks": "单曲",
   "local__unknown_albums": "未知专辑",
   "local__unknown_folders": "未知文件夹",
   "local__unknown_formats": "未知格式",
