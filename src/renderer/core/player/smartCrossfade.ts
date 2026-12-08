@@ -10,6 +10,7 @@ const MAX_DURATION = 10000
 const ANALYSIS_SECONDS = 20
 const FRAME_MS = 50
 const planCache = new Map<string, SmartCrossfadePlan>()
+// shortcut: waveform access is unavailable for some remote URLs; use the fixed plan when decoding fails.
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 
@@ -73,11 +74,13 @@ export const getDefaultSmartCrossfadePlan = () => ({ ...DEFAULT_PLAN })
 export const getSmartCrossfadePlan = async (src: string): Promise<SmartCrossfadePlan> => {
   const cached = planCache.get(src)
   if (cached) return cached
+  let timeout: ReturnType<typeof setTimeout> | null = null
   try {
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 2500)
+    timeout = setTimeout(() => controller.abort(), 2500)
     const response = await fetch(src, { cache: 'force-cache', signal: controller.signal })
     clearTimeout(timeout)
+    timeout = null
     if (!response.ok) return getDefaultSmartCrossfadePlan()
     const data = await response.arrayBuffer()
     const context = new window.OfflineAudioContext(1, 1, 44100)
@@ -88,5 +91,7 @@ export const getSmartCrossfadePlan = async (src: string): Promise<SmartCrossfade
     return plan
   } catch {
     return getDefaultSmartCrossfadePlan()
+  } finally {
+    if (timeout != null) clearTimeout(timeout)
   }
 }

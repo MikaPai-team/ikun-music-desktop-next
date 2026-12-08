@@ -410,8 +410,9 @@ export const prepareTrackSwitch = (
   audio.playbackRate = previous.playbackRate
   audio.preservesPitch = previous.preservesPitch
   pendingFadeInDuration = duration
-  if (nextOffset > 0 && Number.isFinite(audio.duration) && nextOffset < audio.duration) {
-    try { audio.currentTime = nextOffset } catch { /* metadata may not be seekable yet */ }
+  const nextOffsetSeconds = nextOffset / 1000
+  if (nextOffsetSeconds > 0 && Number.isFinite(audio.duration) && nextOffsetSeconds < audio.duration) {
+    try { audio.currentTime = nextOffsetSeconds } catch { /* metadata may not be seekable yet */ }
   }
   isFadeInPending = true
   pendingSrc = null
