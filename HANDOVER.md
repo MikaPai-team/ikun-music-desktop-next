@@ -4,10 +4,11 @@
 
 - 自然播完切换时，在结束前约 10 秒预加载下一首；对下一首前 20 秒做轻量能量突变分析，估算节拍间隔和旋律入口，按约 16 拍生成 6–10 秒交叠时长，并可从前段静音后第一个明显入口开始播放。分析或跨域读取不可用时回退到固定 8 秒交叠方案。
 - 下一首的渐入和上一首的渐出共用同一段过渡时长，确保两首声音真正重叠；保留现有播放设置中的交叠开关，默认开启，关闭后恢复顺序切歌。补充简体中文、繁体中文和英文设置说明。
-- 项目与锁文件版本同步为 `3.16.0`。源码提交 `f977ce1` 已推送 `next/alpha-test`。
-- `npm run pack` 完成 main、renderer、renderer-lyric、renderer-scripts 编译及 Windows x64 NSIS 打包。安装包 `build/ikun-music-desktop-v3.16.0-x64-Setup.exe` 为 97,789,590 字节，SHA-256 为 `dab20a0a75b34b74bae5debbb5739e69d37f3e34b3dfc58e8805e0b7e9e332c4`；blockmap 为 103,601 字节，SHA-256 为 `e51b35d3be21c013e589ce5532e4ecf9831687223d97aed8bab2bf2f63aec980`；`latest.yml` 已生成，版本、文件名、大小和 SHA-512 与安装包一致。
+- 项目与锁文件版本同步为 `3.16.0`。修正后的源码提交 `a92bf0ad634d25f7595541344c2a4a467f839b1b` 已推送 `next/alpha-test`。
+- `npm run pack` 完成 main、renderer、renderer-lyric、renderer-scripts 编译及 Windows x64 NSIS 打包。最终安装包 `build/ikun-music-desktop-v3.16.0-x64-Setup.exe` 为 97,789,172 字节，SHA-256 为 `f0e1a67cac20c7bfb56a40e67a498c32cd07d79fbaae644f713fda90e2a5ca2e`；blockmap 为 103,669 字节，SHA-256 为 `77c1cdd43b53bfc1d518ee32ba68887b24fda9a1c79ce2fc5bec110c98982005`；`latest.yml` 为 377 字节，SHA-256 为 `685740e6d8f586a892190b33f4734cb08a2725bd0c25b89e87616eba002348a5`，版本、文件名、大小和 SHA-512 与安装包一致。
 - 按用户要求未运行额外本地测试、lint 或实机验证。Browserslist 数据过期和 Node 子进程弃用提示未阻止构建；实际听感、跨域音频分析命中率和软件内更新待体验。
-- Release 尚未在本条记录写入，待附件上传和正式发布后补记 Release 标题、地址、ID 与公开下载核对结果。既有未跟踪测试和调试文件继续保留，未纳入提交。
+- 正式 Release `v3.16.0 — 智能歌曲交叠渐入渐出` 已发布并设为最新，ID `473790002`，地址 https://github.com/MikaPai-team/ikun-music-desktop-next/releases/tag/v3.16.0 。安装包、blockmap 和 `latest.yml` 均为 uploaded，远端大小和 SHA-256 与本地产物一致；三个公开下载地址均返回 HTTP 200，公开 latest.yml 与本地字节一致，Release 标签和 `alpha-test` 均指向 `a92bf0ad634d25f7595541344c2a4a467f839b1b`。安装包 Authenticode 状态为 `NotSigned`。
+- 既有未跟踪测试和调试文件继续保留，未纳入提交；未合入或推送 `main`。
 
 ## 本次修改（2026-12-05，3.15.0，筛选歌手后的单曲分组）
 
