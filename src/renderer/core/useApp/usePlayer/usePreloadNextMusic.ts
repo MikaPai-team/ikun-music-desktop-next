@@ -7,6 +7,7 @@ import { isPlay, playMusicInfo } from '@renderer/store/player/state'
 import { getNextPlayMusicInfo, resetRandomNextMusicInfo, playNext } from '@renderer/core/player'
 import { getMusicUrl } from '@renderer/core/music'
 import { appSetting } from '@renderer/store/setting'
+import { getDefaultSmartCrossfadePlan, getSmartCrossfadePlan, type SmartCrossfadePlan } from '@renderer/core/player/smartCrossfade'
 
 export default () => {
   let revision = 0
@@ -14,6 +15,7 @@ export default () => {
   let lastAttempt = -Infinity
   let nextInfo: LX.Player.PlayMusicInfo | null = null
   let nextSrc = ''
+  let plan: SmartCrossfadePlan = getDefaultSmartCrossfadePlan()
   let switching = false
   const reset = () => {
     revision++
@@ -21,6 +23,7 @@ export default () => {
     lastAttempt = -Infinity
     nextInfo = null
     nextSrc = ''
+    plan = getDefaultSmartCrossfadePlan()
     switching = false
   }
   const invalidate = () => {
@@ -44,6 +47,8 @@ export default () => {
       if (attempt !== revision) return
       nextInfo = info
       nextSrc = src
+      plan = await getSmartCrossfadePlan(src)
+      if (attempt !== revision) return
     } catch {
       // Preloading is optional; normal playback retains URL refresh and error handling.
     } finally {
@@ -64,7 +69,7 @@ export default () => {
         invalidate()
         return
       }
-      await playNext(true, { current, next: candidate, src })
+      await playNext(true, { current, next: candidate, src, plan })
     } catch {
       // A failed early transition falls back to the normal ended event.
     } finally {
@@ -90,8 +95,8 @@ export default () => {
     if (remaining < 10000 && !nextInfo && !loading && time - lastAttempt >= 3) void preload(time)
     if (
       appSetting['player.isCrossfade'] && appSetting['player.isVolumeFade'] &&
-      duration * 1000 / getPlaybackRate() > appSetting['player.volumeFadeDuration'] &&
-      remaining <= appSetting['player.volumeFadeDuration'] &&
+      duration * 1000 / getPlaybackRate() > plan.duration &&
+      remaining <= plan.duration &&
       nextInfo && nextSrc && !switching && isResourcePreloaded(nextSrc)
     ) void crossfade()
   })

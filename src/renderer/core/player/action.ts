@@ -27,6 +27,7 @@ import { getRandom } from '@renderer/utils/index'
 import { addListMusics, removeListMusics } from '@renderer/store/list/action'
 import { loveList } from '@renderer/store/list/state'
 import { addDislikeInfo } from '@renderer/core/dislikeList'
+import type { SmartCrossfadePlan } from './smartCrossfade'
 // import { checkMusicFileAvailable } from '@renderer/utils/music'
 
 let gettingUrlId = ''
@@ -243,7 +244,7 @@ const handleRestorePlay = async (restorePlayInfo: LX.Player.SavedPlayInfo) => {
 }
 
 // 处理音乐播放
-const handlePlay = (preloadedSrc?: string, fadeTime?: number) => {
+const handlePlay = (preloadedSrc?: string, fadeTime?: number, smartPlan?: SmartCrossfadePlan) => {
   window.lx.isPlayedStop &&= false
 
   resetRandomNextMusicInfo()
@@ -256,7 +257,7 @@ const handlePlay = (preloadedSrc?: string, fadeTime?: number) => {
 
   if (!musicInfo) return
 
-  prepareTrackSwitch(startedMusicId !== musicInfo.id, fadeTime, preloadedSrc)
+  prepareTrackSwitch(startedMusicId !== musicInfo.id, smartPlan?.duration ?? fadeTime, preloadedSrc, smartPlan?.nextOffset ?? 0)
   startedMusicId = musicInfo.id
   window.app_event.pause()
 
@@ -423,10 +424,10 @@ export const getNextPlayMusicInfo = async (): Promise<LX.Player.PlayMusicInfo | 
   return nextPlayMusicInfo
 }
 
-const handlePlayNext = (playMusicInfo: LX.Player.PlayMusicInfo, preloadedSrc?: string, fadeTime?: number) => {
+const handlePlayNext = (playMusicInfo: LX.Player.PlayMusicInfo, preloadedSrc?: string, fadeTime?: number, smartPlan?: SmartCrossfadePlan) => {
   // pause()
   setPlayMusicInfo(playMusicInfo.listId, playMusicInfo.musicInfo, playMusicInfo.isTempPlay)
-  handlePlay(preloadedSrc, fadeTime)
+  handlePlay(preloadedSrc, fadeTime, smartPlan)
 }
 /**
  * 下一曲
@@ -435,19 +436,20 @@ const handlePlayNext = (playMusicInfo: LX.Player.PlayMusicInfo, preloadedSrc?: s
  */
 export const playNext = async (
   isAutoToggle = false,
-  prepared?: { current: LX.Music.MusicInfo | LX.Download.ListItem; next: LX.Player.PlayMusicInfo; src: string }
+  prepared?: { current: LX.Music.MusicInfo | LX.Download.ListItem; next: LX.Player.PlayMusicInfo; src: string; plan?: SmartCrossfadePlan }
 ): Promise<void> => {
+  const preparedDuration = prepared?.plan?.duration ?? appSetting['player.volumeFadeDuration']
   const canUsePrepared = () => !prepared || (
     playMusicInfo.musicInfo === prepared.current && isPlay.value && !window.lx.isPlayedStop &&
     appSetting['player.isCrossfade'] && appSetting['player.isVolumeFade'] &&
     isResourcePreloaded(prepared.src) &&
-    (getDuration() - getCurrentTime()) * 1000 / getPlaybackRate() <= appSetting['player.volumeFadeDuration']
+    (getDuration() - getCurrentTime()) * 1000 / getPlaybackRate() <= preparedDuration
   )
   if (!canUsePrepared()) return
   const commitNext = (next: LX.Player.PlayMusicInfo) => {
     if (!canUsePrepared()) return
     if (prepared && (next.musicInfo.id !== prepared.next.musicInfo.id || next.listId !== prepared.next.listId)) return
-    handlePlayNext(next, prepared?.src, prepared ? appSetting['player.volumeFadeDuration'] : undefined)
+    handlePlayNext(next, prepared?.src, prepared ? preparedDuration : undefined, prepared?.plan)
   }
   console.log('skip next', isAutoToggle)
   if (tempPlayList.length) {

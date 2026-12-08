@@ -203,6 +203,7 @@ let isVolumeFadeEnabled = true
 let isCrossfadeEnabled = true
 let fadeDuration = DEFAULT_FADE_DURATION
 let switchFadeDuration = DEFAULT_SWITCH_FADE_DURATION
+let pendingFadeInDuration = 0
 
 // 当前跑的这段渐出是不是「切歌/停止」的渐出。渐出期间旧曲还在出声，
 // 它的 playing / ended 事件描述的是旧曲，不能拿去驱动界面状态。
@@ -320,6 +321,7 @@ export const setVolumeFadeEnabled = (enabled: boolean) => {
   cancelPreload()
   clearFade()
   isFadeInPending = false
+  pendingFadeInDuration = 0
   if (audio && !audio.paused) audio.volume = targetVolume
   applyPendingSrc()
 }
@@ -349,6 +351,7 @@ export const setCrossfadeEnabled = (enabled: boolean) => {
   if (enabled) return
   stopOutgoingAudio()
   cancelPreload()
+  pendingFadeInDuration = 0
 }
 
 export const isResourcePreloaded = (src: string) =>
@@ -379,7 +382,12 @@ export const preloadResource = (src: string): Promise<boolean> => {
   })
 }
 
-export const prepareTrackSwitch = (differentTrack: boolean, duration = switchFadeDuration, preloadedSrc?: string) => {
+export const prepareTrackSwitch = (
+  differentTrack: boolean,
+  duration = switchFadeDuration,
+  preloadedSrc?: string,
+  nextOffset = 0
+) => {
   stopOutgoingAudio()
   if (!differentTrack || !isCrossfadeEnabled || !isVolumeFadeEnabled || !audio || audio.paused || !audio.src || !standbyAudio || duration <= 0) {
     setStop()
@@ -401,6 +409,10 @@ export const prepareTrackSwitch = (differentTrack: boolean, duration = switchFad
   audio.defaultPlaybackRate = previous.defaultPlaybackRate
   audio.playbackRate = previous.playbackRate
   audio.preservesPitch = previous.preservesPitch
+  pendingFadeInDuration = duration
+  if (nextOffset > 0 && Number.isFinite(audio.duration) && nextOffset < audio.duration) {
+    try { audio.currentTime = nextOffset } catch { /* metadata may not be seekable yet */ }
+  }
   isFadeInPending = true
   pendingSrc = null
   outgoingAudio = previous
@@ -432,8 +444,9 @@ export const createAudio = () => {
     const currentAudio = audio
     if (!currentAudio) return
     const duration = Number.isFinite(currentAudio.duration) && currentAudio.duration > 0
-      ? Math.min(fadeDuration, currentAudio.duration * 1000 / currentAudio.playbackRate)
-      : fadeDuration
+      ? Math.min(pendingFadeInDuration || fadeDuration, currentAudio.duration * 1000 / currentAudio.playbackRate)
+      : pendingFadeInDuration || fadeDuration
+    pendingFadeInDuration = 0
     fadeVolume(targetVolume, () => {
       isFadeInPending = false
     }, Math.max(duration, 20))
@@ -925,6 +938,7 @@ export const setPause = () => {
   if (!audio) return
   stopOutgoingAudio()
   cancelPreload()
+  pendingFadeInDuration = 0
   applyPendingSrc()
   if (audio.paused) return
   if (!isVolumeFadeEnabled) {
@@ -957,6 +971,7 @@ const finishSwitchFade = () => {
 export const setStop = () => {
   stopOutgoingAudio()
   cancelPreload()
+  pendingFadeInDuration = 0
   if (!audio) return
   if (isNaturalFadeRunning) {
     stopAudio()
@@ -1012,6 +1027,7 @@ export const getCurrentTime = () => {
 export const setCurrentTime = (time: number) => {
   stopOutgoingAudio()
   cancelPreload()
+  pendingFadeInDuration = 0
   if (isNaturalFadeRunning) {
     clearFade()
     if (audio) audio.volume = targetVolume
