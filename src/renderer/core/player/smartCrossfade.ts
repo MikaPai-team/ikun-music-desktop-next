@@ -4,15 +4,17 @@ export interface SmartCrossfadePlan {
   confidence: number
 }
 
-const DEFAULT_PLAN: SmartCrossfadePlan = { duration: 8000, nextOffset: 0, confidence: 0 }
-const MIN_DURATION = 6000
-const MAX_DURATION = 10000
+const DEFAULT_PLAN: SmartCrossfadePlan = { duration: 20000, nextOffset: 0, confidence: 0 }
+const MIN_DURATION = 5000
+const MAX_DURATION = 30000
 const ANALYSIS_SECONDS = 20
 const FRAME_MS = 50
 const planCache = new Map<string, SmartCrossfadePlan>()
 // shortcut: waveform access is unavailable for some remote URLs; use the fixed plan when decoding fails.
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
+const normalizeRequestedDuration = (duration: number) =>
+  clamp(Number.isFinite(duration) ? duration : DEFAULT_PLAN.duration, MIN_DURATION, MAX_DURATION)
 
 const getOnsetFrames = (samples: Float32Array, sampleRate: number) => {
   const frameSize = Math.max(1, Math.round(sampleRate * FRAME_MS / 1000))
@@ -53,11 +55,13 @@ const estimateBeatMs = (onsets: number[]) => {
   return nearby.length >= 2 ? nearby.reduce((sum, interval) => sum + interval, 0) / nearby.length : median
 }
 
-const buildPlan = (buffer: AudioBuffer): SmartCrossfadePlan => {
+const buildPlan = (buffer: AudioBuffer, requestedDuration: number): SmartCrossfadePlan => {
   const samples = buffer.getChannelData(0)
   const { energy, onsets } = getOnsetFrames(samples, buffer.sampleRate)
   const beatMs = estimateBeatMs(onsets)
-  const duration = clamp(Math.round(((beatMs ?? 500) * 16) / 100) * 100, MIN_DURATION, MAX_DURATION)
+  const duration = beatMs == null
+    ? clamp(requestedDuration, MIN_DURATION, MAX_DURATION)
+    : clamp(Math.round(requestedDuration / beatMs) * beatMs, MIN_DURATION, MAX_DURATION)
   const peak = Math.max(...energy, 0.001)
   const firstOnset = onsets.find((time) => time >= 100 && time <= 3500)
   const firstFrame = energy.slice(0, Math.min(energy.length, 40))
@@ -69,10 +73,18 @@ const buildPlan = (buffer: AudioBuffer): SmartCrossfadePlan => {
   return { duration, nextOffset, confidence }
 }
 
-export const getDefaultSmartCrossfadePlan = () => ({ ...DEFAULT_PLAN })
+export const getDefaultSmartCrossfadePlan = (requestedDuration = DEFAULT_PLAN.duration) => ({
+  ...DEFAULT_PLAN,
+  duration: normalizeRequestedDuration(requestedDuration),
+})
 
-export const getSmartCrossfadePlan = async (src: string): Promise<SmartCrossfadePlan> => {
-  const cached = planCache.get(src)
+export const getSmartCrossfadePlan = async (
+  src: string,
+  requestedDuration = DEFAULT_PLAN.duration
+): Promise<SmartCrossfadePlan> => {
+  requestedDuration = normalizeRequestedDuration(requestedDuration)
+  const cacheKey = `${src}|${requestedDuration}`
+  const cached = planCache.get(cacheKey)
   if (cached) return cached
   let timeout: ReturnType<typeof setTimeout> | null = null
   try {
@@ -81,16 +93,16 @@ export const getSmartCrossfadePlan = async (src: string): Promise<SmartCrossfade
     const response = await fetch(src, { cache: 'force-cache', signal: controller.signal })
     clearTimeout(timeout)
     timeout = null
-    if (!response.ok) return getDefaultSmartCrossfadePlan()
+    if (!response.ok) return getDefaultSmartCrossfadePlan(requestedDuration)
     const data = await response.arrayBuffer()
     const context = new window.OfflineAudioContext(1, 1, 44100)
     const buffer = await context.decodeAudioData(data.slice(0))
-    const plan = buildPlan(buffer)
-    planCache.set(src, plan)
+    const plan = buildPlan(buffer, requestedDuration)
+    planCache.set(cacheKey, plan)
     if (planCache.size > 24) planCache.delete(planCache.keys().next().value!)
     return plan
   } catch {
-    return getDefaultSmartCrossfadePlan()
+    return getDefaultSmartCrossfadePlan(requestedDuration)
   } finally {
     if (timeout != null) clearTimeout(timeout)
   }

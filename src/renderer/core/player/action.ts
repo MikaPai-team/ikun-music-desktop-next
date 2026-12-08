@@ -438,7 +438,7 @@ export const playNext = async (
   isAutoToggle = false,
   prepared?: { current: LX.Music.MusicInfo | LX.Download.ListItem; next: LX.Player.PlayMusicInfo; src: string; plan?: SmartCrossfadePlan }
 ): Promise<void> => {
-  const preparedDuration = prepared?.plan?.duration ?? appSetting['player.volumeFadeDuration']
+  const preparedDuration = prepared?.plan?.duration ?? appSetting['player.crossfadeDuration']
   const canUsePrepared = () => !prepared || (
     playMusicInfo.musicInfo === prepared.current && isPlay.value && !window.lx.isPlayedStop &&
     appSetting['player.isCrossfade'] && appSetting['player.isVolumeFade'] &&

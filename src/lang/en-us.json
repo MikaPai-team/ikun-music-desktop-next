@@ -661,7 +661,7 @@
   "setting__play_timeout": "Timed Pause",
   "setting__play_volume_fade": "Fade volume in/out on play and pause",
   "setting__play_crossfade": "Smart crossfade between songs",
-  "setting__play_crossfade_tip": "Preload the next song about 10 seconds before a natural ending, estimate its beat and melodic entry, and overlap its fade-in with the current song's fade-out. Turn off for sequential track changes.",
+  "setting__play_crossfade_tip": "Preload the next song for the duration below before a natural ending, align its beat and melodic entry, and overlap its fade-in with the current song's fade-out. The default is about 20 seconds.",
   "setting__play_volume_fade_tip": "Fade the volume over 0.3 seconds when pausing and resuming playback, so the sound never cuts abruptly.",
   "setting__player_audio_visualization_tip": "The custom audio output device feature conflicts with the audio visualization feature. After the audio visualization is enabled, the audio output device will be reset to the default. At present, this problem cannot be resolved. Do you still want to enable it?",
   "setting__player_swap_lyric_trans_roma": "Swap the position of the translated and romanized lyrics",
@@ -872,6 +872,7 @@
   "setting_play_quality_atmos": "Atmos",
   "setting_play_quality_atmos_plus": "Atmos 2.0",
   "setting_play_quality_master": "Master"
+  ,"setting__play_crossfade_duration": "Natural crossfade duration"
   ,"setting__play_volume_fade_duration": "Play/pause/end fade duration"
   ,"setting__play_switch_fade_duration": "Track switch/stop fade duration"
 }

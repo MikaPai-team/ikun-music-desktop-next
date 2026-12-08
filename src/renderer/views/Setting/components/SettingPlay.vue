@@ -12,6 +12,17 @@ dd
       svg-icon(class="help-icon" name="help-circle-outline" :aria-label="$t('setting__play_crossfade_tip')")
     .fade-setting
       .fade-setting__header
+        span {{ $t('setting__play_crossfade_duration') }}
+        span {{ formatFadeDuration(appSetting['player.crossfadeDuration']) }}
+      base-slider-bar(
+        :value="appSetting['player.crossfadeDuration']"
+        :min="5000"
+        :max="30000"
+        :step="1000"
+        @change="handleCrossfadeDurationChange"
+      )
+    .fade-setting
+      .fade-setting__header
         span {{ $t('setting__play_volume_fade_duration') }}
         span {{ formatFadeDuration(appSetting['player.volumeFadeDuration']) }}
       base-slider-bar(
@@ -147,6 +158,9 @@ export default {
     const handleSwitchFadeDurationChange = (duration) => {
       updateSetting({ 'player.switchFadeDuration': Math.round(duration / 100) * 100 })
     }
+    const handleCrossfadeDurationChange = (duration) => {
+      updateSetting({ 'player.crossfadeDuration': Math.round(duration / 1000) * 1000 })
+    }
 
     const isMaxOutputChannelCount = ref(appSetting['player.isMaxOutputChannelCount'])
     const handleUpdateMaxOutputChannelCount = async (enabled) => {
@@ -177,6 +191,7 @@ export default {
       formatFadeDuration,
       handleFadeDurationChange,
       handleSwitchFadeDurationChange,
+      handleCrossfadeDurationChange,
       isMaxOutputChannelCount,
       handleUpdateMaxOutputChannelCount,
       playQualityList,

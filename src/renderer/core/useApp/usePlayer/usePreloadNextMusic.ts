@@ -15,7 +15,7 @@ export default () => {
   let lastAttempt = -Infinity
   let nextInfo: LX.Player.PlayMusicInfo | null = null
   let nextSrc = ''
-  let plan: SmartCrossfadePlan = getDefaultSmartCrossfadePlan()
+  let plan: SmartCrossfadePlan = getDefaultSmartCrossfadePlan(appSetting['player.crossfadeDuration'])
   let switching = false
   const reset = () => {
     revision++
@@ -23,7 +23,7 @@ export default () => {
     lastAttempt = -Infinity
     nextInfo = null
     nextSrc = ''
-    plan = getDefaultSmartCrossfadePlan()
+    plan = getDefaultSmartCrossfadePlan(appSetting['player.crossfadeDuration'])
     switching = false
   }
   const invalidate = () => {
@@ -47,7 +47,7 @@ export default () => {
       if (attempt !== revision) return
       nextInfo = info
       nextSrc = src
-      plan = await getSmartCrossfadePlan(src)
+      plan = await getSmartCrossfadePlan(src, appSetting['player.crossfadeDuration'])
       if (attempt !== revision) return
     } catch {
       // Preloading is optional; normal playback retains URL refresh and error handling.
@@ -77,7 +77,7 @@ export default () => {
     }
   }
   watch(
-    () => [appSetting['player.togglePlayMethod'], appSetting['player.isCrossfade'], appSetting['player.isVolumeFade']],
+    () => [appSetting['player.togglePlayMethod'], appSetting['player.isCrossfade'], appSetting['player.isVolumeFade'], appSetting['player.crossfadeDuration']],
     () => {
       resetRandomNextMusicInfo()
       invalidate()
@@ -92,7 +92,7 @@ export default () => {
     const duration = getDuration()
     const remaining = (duration - time) * 1000 / getPlaybackRate()
     if (!Number.isFinite(remaining) || remaining <= 20) return
-    if (remaining < 10000 && !nextInfo && !loading && time - lastAttempt >= 3) void preload(time)
+    if (remaining <= appSetting['player.crossfadeDuration'] + 3000 && !nextInfo && !loading && time - lastAttempt >= 3) void preload(time)
     if (
       appSetting['player.isCrossfade'] && appSetting['player.isVolumeFade'] &&
       duration * 1000 / getPlaybackRate() > plan.duration &&

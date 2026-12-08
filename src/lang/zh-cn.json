@@ -661,7 +661,7 @@
   "setting__play_timeout": "定时暂停",
   "setting__play_volume_fade": "播放/暂停时音量渐入渐出",
   "setting__play_crossfade": "智能歌曲交叠渐入渐出",
-  "setting__play_crossfade_tip": "自然结束前约 10 秒预加载下一首，按下一首前段的节拍和旋律入口估算交叠时长，让下一首叠在上一首渐出上。关闭后恢复顺序切歌。",
+  "setting__play_crossfade_tip": "自然结束前按下方时长预加载下一首，按下一首前段的节拍和旋律入口对齐交叠；默认约 20 秒。关闭后恢复顺序切歌。",
   "setting__play_volume_fade_tip": "暂停和播放时用 0.3 秒做音量渐变过渡，避免声音突然中断或出现。",
   "setting__player_audio_visualization_tip": "自定义音频输出设备与音频可视化功能冲突，启用「音频可视化」后音频输出设备将会被重置为默认，目前此问题暂无法解决。是否仍要开启？",
   "setting__player_swap_lyric_trans_roma": "调换歌词翻译与歌词罗马音位置",
@@ -872,6 +872,7 @@
   "setting_play_quality_atmos": "臻品音质",
   "setting_play_quality_atmos_plus": "臻品音质2.0",
   "setting_play_quality_master": "臻品母带"
+  ,"setting__play_crossfade_duration": "自然交叠渐入渐出时长"
   ,"setting__play_volume_fade_duration": "播放/暂停/结束渐变时长"
   ,"setting__play_switch_fade_duration": "切歌/停止渐变时长"
 }

@@ -131,6 +131,9 @@ declare global {
       /** 歌曲之间是否交叠渐入渐出 */
       'player.isCrossfade': boolean
 
+      /** 自然结束时智能交叠渐入渐出的时长（毫秒） */
+      'player.crossfadeDuration': number
+
       /**
        * 播放、暂停和自然结束时的音量渐变时长（毫秒）
        */

@@ -35,6 +35,7 @@ const defaultSetting: LX.AppSetting = {
   'player.isMute': false,
   'player.isVolumeFade': true,
   'player.isCrossfade': true,
+  'player.crossfadeDuration': 20000,
   'player.volumeFadeDuration': 800,
   'player.switchFadeDuration': 1200,
   'player.compressor': 0,
