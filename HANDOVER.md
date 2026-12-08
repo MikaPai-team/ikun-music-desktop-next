@@ -7,7 +7,7 @@
 - 项目与锁文件版本同步为 `3.16.0`。修正后的源码提交 `a92bf0ad634d25f7595541344c2a4a467f839b1b` 已推送 `next/alpha-test`。
 - `npm run pack` 完成 main、renderer、renderer-lyric、renderer-scripts 编译及 Windows x64 NSIS 打包。最终安装包 `build/ikun-music-desktop-v3.16.0-x64-Setup.exe` 为 97,789,172 字节，SHA-256 为 `f0e1a67cac20c7bfb56a40e67a498c32cd07d79fbaae644f713fda90e2a5ca2e`；blockmap 为 103,669 字节，SHA-256 为 `77c1cdd43b53bfc1d518ee32ba68887b24fda9a1c79ce2fc5bec110c98982005`；`latest.yml` 为 377 字节，SHA-256 为 `685740e6d8f586a892190b33f4734cb08a2725bd0c25b89e87616eba002348a5`，版本、文件名、大小和 SHA-512 与安装包一致。
 - 按用户要求未运行额外本地测试、lint 或实机验证。Browserslist 数据过期和 Node 子进程弃用提示未阻止构建；实际听感、跨域音频分析命中率和软件内更新待体验。
-- 正式 Release `v3.16.0 — 智能歌曲交叠渐入渐出` 已发布并设为最新，ID `473790002`，地址 https://github.com/MikaPai-team/ikun-music-desktop-next/releases/tag/v3.16.0 。安装包、blockmap 和 `latest.yml` 均为 uploaded，远端大小和 SHA-256 与本地产物一致；三个公开下载地址均返回 HTTP 200，公开 latest.yml 与本地字节一致。Release 标签指向打包源码 `a92bf0ad634d25f7595541344c2a4a467f839b1b`，`alpha-test` 已追加最终交接文档提交 `c6b8070`。安装包 Authenticode 状态为 `NotSigned`。
+- 正式 Release `v3.16.0 — 智能歌曲交叠渐入渐出` 已发布并设为最新，ID `473790002`，地址 https://github.com/MikaPai-team/ikun-music-desktop-next/releases/tag/v3.16.0 。安装包、blockmap 和 `latest.yml` 均为 uploaded，远端大小和 SHA-256 与本地产物一致；三个公开下载地址均返回 HTTP 200，公开 latest.yml 与本地字节一致。Release 标签指向打包源码 `a92bf0ad634d25f7595541344c2a4a467f839b1b`，`alpha-test` 已追加最终交接文档提交 `1f7c9ae`。安装包 Authenticode 状态为 `NotSigned`。
 - 既有未跟踪测试和调试文件继续保留，未纳入提交；未合入或推送 `main`。
 
 ## 本次修改（2026-12-05，3.15.0，筛选歌手后的单曲分组）
