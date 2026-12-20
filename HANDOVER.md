@@ -5,7 +5,9 @@
 - 提交 `d580ce5c0115aba45533bf3cb3afcdcd1bc560fe` 已推送至 `next/alpha-test`。`npm run pack` 完成 main、renderer、renderer-lyric、renderer-scripts 编译及 Windows x64 NSIS 打包；未运行额外本地测试、lint 或实机验证。构建有 Browserslist 数据过期和 Node 子进程弃用提示，未影响成功结果。
 - 安装包 `build/ikun-music-desktop-v3.16.0-fix.2-x64-Setup.exe` 为 97,786,517 字节，SHA-256 为 `6186d825657897534adcbc575bec79ca589f09294fef25f81d276b1c26bdd5c7`；blockmap 为 103,521 字节，SHA-256 为 `596d7d0cac18dac692652132ba6cc4cc6deba191b5d1918ccc3da1f486b05699`；`latest.yml` 为 395 字节，SHA-256 为 `3454b82bcb501f80baf62be789b14871148b4d8a92972dbf0f9e7ea0990752e5`。manifest 中版本、安装包大小和 SHA-512 与安装包一致。
 - 正式 Release `v3.16.0-fix.2 — 智能歌曲交叠渐入渐出修复` 已发布并设为最新，ID `489752574`，地址 https://github.com/MikaPai-team/ikun-music-desktop-next/releases/tag/v3.16.0-fix.2 。安装包、blockmap 和 `latest.yml` 均已上传，GitHub 记录的附件大小与本地一致，三个公开下载地址均返回 HTTP 200。
-- 未合入或推送 `main`。用户已有未跟踪测试和调试文件均保留，未纳入提交。`r`n`r`n# 项目交接
+- 未合入或推送 `main`。用户已有未跟踪测试和调试文件均保留，未纳入提交。
+
+# 项目交接
 
 ## 本次修复（2026-12-08，3.16.0-fix.1，可调智能自然结束交叠时长）
 
