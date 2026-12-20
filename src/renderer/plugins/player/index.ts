@@ -280,7 +280,7 @@ const handleNaturalFade = () => {
   const remaining = (audio.duration - audio.currentTime) * 1000 / audio.playbackRate
   if (remaining > fadeDuration) {
     // Seeking away from the tail must cancel a pending natural fade.
-    if (isNaturalFadeRunning || (audio.volume === 0 && targetVolume > 0)) {
+    if (isNaturalFadeRunning) {
       clearFade()
       audio.volume = targetVolume
     }
